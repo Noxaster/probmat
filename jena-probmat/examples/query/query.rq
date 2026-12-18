@@ -1,0 +1,10 @@
+PREFIX : <http://ex.org/o#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX pm: <http://ex.org/probmat#>
+
+SELECT ?x ?p WHERE {
+    ?x a :Student, :Person .
+    GRAPH <urn:probmat:metadata> {
+        ?source rdf:reifies <<( ?x a :Student )>> ; pm:prob ?p .
+    }
+}

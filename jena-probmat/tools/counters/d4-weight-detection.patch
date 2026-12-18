@@ -1,0 +1,11 @@
+--- a/src/problem/ProblemManager.hpp
++++ b/src/problem/ProblemManager.hpp
+@@ -171,7 +171,7 @@
+   inline bool isFloat() {
+-    for (unsigned i = 0; i < getNbVar(); i++) {
++    for (unsigned i = 1; i <= getNbVar(); i++) {
+       Lit l = Lit::makeLitTrue(i);
+       if (getWeightLit(l) != 1 || getWeightLit(~l) != 1) return true;
+     }
+ 
+     return false;

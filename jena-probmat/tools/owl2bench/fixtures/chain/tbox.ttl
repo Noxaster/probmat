@@ -1,0 +1,10 @@
+@prefix : <http://benchmark/OWL2Bench#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+:worksFor a owl:ObjectProperty .
+:partOf a owl:ObjectProperty .
+:memberOf a owl:ObjectProperty ;
+    owl:propertyChainAxiom (:worksFor :partOf) ;
+    rdfs:domain :Person .
+:Person a owl:Class .
