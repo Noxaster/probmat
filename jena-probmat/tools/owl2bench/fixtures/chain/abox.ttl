@@ -1,0 +1,9 @@
+@prefix : <http://benchmark/OWL2Bench#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix pm: <http://ex.org/probmat#> .
+
+:alice :worksFor :department ; :memberOf :university .
+:department :partOf :university .
+_:a rdf:reifies <<( :alice :worksFor :department )>> ; pm:prob 0.5 .
+_:b rdf:reifies <<( :department :partOf :university )>> ; pm:prob 0.8 .
+_:c rdf:reifies <<( :alice :memberOf :university )>> ; pm:prob 0.2 .

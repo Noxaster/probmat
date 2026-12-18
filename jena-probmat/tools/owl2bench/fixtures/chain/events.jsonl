@@ -1,0 +1,3 @@
+{"terms": ["<http://benchmark/OWL2Bench#alice>", "<http://benchmark/OWL2Bench#worksFor>", "<http://benchmark/OWL2Bench#department>"], "probability": 0.5}
+{"terms": ["<http://benchmark/OWL2Bench#department>", "<http://benchmark/OWL2Bench#partOf>", "<http://benchmark/OWL2Bench#university>"], "probability": 0.8}
+{"terms": ["<http://benchmark/OWL2Bench#alice>", "<http://benchmark/OWL2Bench#memberOf>", "<http://benchmark/OWL2Bench#university>"], "probability": 0.2}

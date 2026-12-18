@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Materialized facts in Turtle</title>
+<style>
+body { margin: 0; color: #1f2328; background: #fff; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI",
+  Helvetica, Arial, sans-serif; }
+main { box-sizing: border-box; max-width: 980px; margin: 0 auto; padding: 32px 24px 64px; }
+h1, h2 { padding-bottom: .3em; border-bottom: 1px solid #d1d9e0; }
+h1 { font-size: 2em; } h2 { font-size: 1.5em; margin-top: 1.6em; }
+a { color: #0969da; text-decoration: none; } a:hover { text-decoration: underline; }
+code, pre { font: 85% ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { padding: .2em .4em; background: #eff1f3; border-radius: 6px; }
+pre { padding: 16px; overflow: auto; line-height: 1.45; background: #f6f8fa; border-radius: 6px; }
+pre code { padding: 0; background: none; font-size: 100%; }
+table { display: block; max-width: 100%; overflow: auto; border-collapse: collapse; margin: 16px 0; }
+th, td { padding: 6px 13px; border: 1px solid #d1d9e0; vertical-align: top; }
+th { font-weight: 600; background: #f6f8fa; }
+.highlight { margin: 16px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Materialized facts in Turtle</h1>
+<p>From the repository root, after building <code>jena-probmat</code> and copying its runtime dependencies:</p>
+<div class="highlight highlight-source-shell"><pre>CP=<span class="pl-s"><span class="pl-pds">'</span>jena-probmat/target/classes:jena-probmat/target/dependency/*<span class="pl-pds">'</span></span>
+java -cp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$CP</span><span class="pl-pds">"</span></span> org.probmat.planner.PlanGenerator \
+  jena-probmat/examples/query/tbox.ttl /tmp/student-plans
+java -cp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$CP</span><span class="pl-pds">"</span></span> org.probmat.dataset.BenchmarkRun \
+  jena-probmat/examples/query /tmp/student-plans /tmp/student-run plans 100 all A</pre></div>
+<p><code>BenchmarkRun</code> writes <code>materialized.ttl</code> to its output directory, beside <code>values.jsonl</code>, <code>result.json</code> and
+<code>provenance/</code>. The file contains the original facts and every materialized fact, including those of the closure and
+class-hierarchy views, in Turtle 1.2 with triple terms.</p>
+<p>Every fact has one <code>pm:MaterializedFact</code> identifier, a blank node of the file: <code>_:asserted_N</code> for a fact of the
+original input and <code>_:derived_N</code> for any other materialized fact. It carries:</p>
+<table>
+<thead>
+<tr>
+<th>Predicate</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rdf:reifies</code></td>
+<td>The fact's triple</td>
+</tr>
+<tr>
+<td><code>pm:asserted</code></td>
+<td>
+<code>true</code> for <code>asserted_N</code>, <code>false</code> for <code>derived_N</code>
+</td>
+</tr>
+<tr>
+<td><code>pm:prob</code></td>
+<td>The input probability; only on asserted facts</td>
+</tr>
+<tr>
+<td><code>pm:marginalProb</code></td>
+<td>Probability after all derivations</td>
+</tr>
+<tr>
+<td><code>pm:conditionalProb</code></td>
+<td>Probability conditioned on consistency; absent when Pr(cons) = 0</td>
+</tr>
+<tr>
+<td><code>pm:proof</code></td>
+<td>One <code>cdt:List</code> of alternative proofs, each a list of asserted-fact identifiers</td>
+</tr>
+</tbody>
+</table>
+<p>The example ABox has Student(alice) with probability 0.5 and Scholar(alice) with probability 0.4. Both imply
+Person(alice). Student and Person are described by:</p>
+<div class="highlight highlight-source-turtle"><pre>_:asserted_1 <span class="pl-k">a</span> pm:MaterializedFact ;
+    rdf:reifies &lt;&lt;( :alice <span class="pl-k">a</span> :Student )&gt;&gt; ;
+    pm:asserted <span class="pl-c1">true</span> ;
+    pm:prob <span class="pl-c1">0.5</span> ;
+    pm:marginalProb <span class="pl-c1">0.5</span> ;
+    pm:conditionalProb <span class="pl-c1">0.5</span> ;
+    pm:proof <span class="pl-s"><span class="pl-pds">"</span>[[_:asserted_1]]<span class="pl-pds">"</span><span class="pl-k">^^cdt:List</span></span> .
+
+_:derived_1 <span class="pl-k">a</span> pm:MaterializedFact ;
+    rdf:reifies &lt;&lt;( :alice <span class="pl-k">a</span> :Person )&gt;&gt; ;
+    pm:asserted <span class="pl-c1">false</span> ;
+    pm:marginalProb <span class="pl-c1">0.7</span> ;
+    pm:conditionalProb <span class="pl-c1">0.7</span> ;
+    pm:proof <span class="pl-s"><span class="pl-pds">"</span>[[_:asserted_1],[_:asserted_2]]<span class="pl-pds">"</span><span class="pl-k">^^cdt:List</span></span> .</pre></div>
+<p>The outer list is a disjunction and each inner list a conjunction: <code>[[_:asserted_1,_:asserted_2],[_:asserted_3]]</code>
+is <code>(asserted_1 AND asserted_2) OR asserted_3</code>. An empty inner list is a true proof, so <code>[[]]</code> is true and <code>[]</code> is
+false. <code>cdt:List</code> is the composite list datatype <code>http://w3id.org/awslabs/neptune/SPARQL-CDTs/List</code>, which this
+project's Jena parses. A blank-node label inside a list denotes the blank node with that label in the same file. In
+ARQ, <code>UNFOLD(?proofs AS ?proof)</code> and then <code>UNFOLD(?proof AS ?fact)</code> enumerate the alternatives and their asserted
+facts.</p>
+<p>In a proof, an asserted fact stands for its input event, with probability <code>pm:prob</code>. The identifiers are shared
+throughout the file, so two facts that mention <code>asserted_1</code> depend on the same event. Facts of the ontology and
+certain facts, with probability one, may be left out of proofs. An asserted fact that can also be derived may have a
+<code>pm:marginalProb</code> above its <code>pm:prob</code>; its proof then lists itself and the other alternatives. Annotations of one fact
+in forms A and B, and equal annotations repeated, give one identifier. <code>provenance/metadata.jsonl</code> keeps the original
+annotation statements.</p>
+<p><code>_:export</code> records the numbers of facts, asserted facts and proofs, the contradiction triple, the probability of
+consistency (<code>pm:consistencyProb</code>), and whether conditioning is defined. The proof list of the contradiction and those
+of the answers give joint and conditional probabilities from the original event probabilities.</p>
+<p>The same file can be written from an existing engine:</p>
+<div class="highlight highlight-source-java"><pre><span class="pl-smi">MaterializedTurtle</span>.<span class="pl-en">write</span>(<span class="pl-s1">plans</span>, <span class="pl-s1">originalInput</span>, <span class="pl-s1">engine</span>, <span class="pl-smi">Path</span>.<span class="pl-en">of</span>(<span class="pl-s">"materialized.ttl"</span>));</pre></div>
+<p>with the plans and the annotated input from which the engine was built.</p>
+</main>
+</body>
+</html>

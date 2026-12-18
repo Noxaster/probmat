@@ -1,0 +1,3 @@
+<http://benchmark/OWL2Bench#alice> <http://benchmark/OWL2Bench#worksFor> <http://benchmark/OWL2Bench#department> .
+<http://benchmark/OWL2Bench#department> <http://benchmark/OWL2Bench#partOf> <http://benchmark/OWL2Bench#university> .
+<http://benchmark/OWL2Bench#alice> <http://benchmark/OWL2Bench#memberOf> <http://benchmark/OWL2Bench#university> .
