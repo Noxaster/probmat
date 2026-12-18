@@ -1,0 +1,7 @@
+@prefix : <http://ex.org/o#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix pm: <http://ex.org/probmat#> .
+
+:alice a :Student, :Scholar .
+:student-source rdf:reifies <<( :alice a :Student )>> ; pm:prob 0.5 .
+:scholar-source rdf:reifies <<( :alice a :Scholar )>> ; pm:prob 0.4 .

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experiments</title>
+<style>
+body { margin: 0; color: #1f2328; background: #fff; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI",
+  Helvetica, Arial, sans-serif; }
+main { box-sizing: border-box; max-width: 980px; margin: 0 auto; padding: 32px 24px 64px; }
+h1, h2 { padding-bottom: .3em; border-bottom: 1px solid #d1d9e0; }
+h1 { font-size: 2em; } h2 { font-size: 1.5em; margin-top: 1.6em; }
+a { color: #0969da; text-decoration: none; } a:hover { text-decoration: underline; }
+code, pre { font: 85% ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { padding: .2em .4em; background: #eff1f3; border-radius: 6px; }
+pre { padding: 16px; overflow: auto; line-height: 1.45; background: #f6f8fa; border-radius: 6px; }
+pre code { padding: 0; background: none; font-size: 100%; }
+table { display: block; max-width: 100%; overflow: auto; border-collapse: collapse; margin: 16px 0; }
+th, td { padding: 6px 13px; border: 1px solid #d1d9e0; vertical-align: top; }
+th { font-weight: 600; background: #f6f8fa; }
+.highlight { margin: 16px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Experiments</h1>
+<p>Scripts that rebuild the inputs of the evaluation from public data and run the two main experiments:</p>
+<ul>
+<li>
+<strong>Cost</strong> (Section 4.2): CPU time of ProbMat against forward chaining in unmodified Jena and against the max and
+noisy-or combination rules, on the GO graphs of ten species and on LUBM with 1, 2, 5 and 10 universities.</li>
+<li>
+<strong>Table 1</strong> (Section 4.3): the mean absolute error of max, path noisy-or and support noisy-or relative to the exact
+marginals of the inferred GO annotations.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Directory</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>go/</code></td>
+<td>
+<code>fetch.py</code> downloads the GO releases, <code>prepare.py</code> builds the engine inputs, the exact marginals and the errors of the combination rules, <code>table1.py</code> prints Table 1, <code>check.py</code> compares the marginals of ProbMat with the exact ones</td>
+</tr>
+<tr>
+<td><code>lubm/</code></td>
+<td>
+<code>prepare.py</code> downloads the UBA 1.7 generator and <code>univ-bench.owl</code>, generates the data and assigns the probabilities</td>
+</tr>
+<tr>
+<td><code>cost/</code></td>
+<td>
+<code>run_one.sh</code> runs one timed JVM, <code>run_batch.py</code> runs all of them, <code>summarize.py</code> reports the medians and ratios</td>
+</tr>
+</tbody>
+</table>
+<h2>Requirements</h2>
+<p>Linux with GNU <code>time</code> (<code>/usr/bin/time</code>) and <code>taskset</code>, JDK 17, Maven 3, and Python 3.9 or later. The GO scripts use
+the Python standard library only; the LUBM script needs <code>rdflib</code> (<code>pip install rdflib==7.6.0</code>). The cost comparison runs
+every JVM with a 40 GiB heap.</p>
+<h2>1. Build</h2>
+<p>From the repository root:</p>
+<div class="highlight highlight-source-shell"><pre>mvn -pl jena-probmat package dependency:copy-dependencies -DskipTests -Drat.skip=true -DincludeScope=runtime</pre></div>
+<p>The scripts below run from <code>jena-probmat/experiments/</code>, and <code>WORK</code> is any directory for the data and results:</p>
+<div class="highlight highlight-source-shell"><pre><span class="pl-c1">cd</span> jena-probmat/experiments
+WORK=/path/to/work</pre></div>
+<h2>2. GO</h2>
+<p>GO inputs come from the GO releases of 1 January 2014 and 1 January 2017: <code>go-basic.obo</code> and the annotation files of
+ten species (<code>sgd</code>, <code>dictybase</code>, <code>tair</code>, <code>pombase</code>, <code>fb</code>, <code>wb</code>, <code>zfin</code>, <code>mgi</code>, <code>goa_human</code>, <code>goa_chicken</code>).
+<code>fetch.py</code> downloads the 22 files from <code>release.geneontology.org</code> and checks their sha256.</p>
+<div class="highlight highlight-source-shell"><pre>python3 go/fetch.py --data <span class="pl-smi">$WORK</span>/go-data
+python3 go/prepare.py --data <span class="pl-smi">$WORK</span>/go-data --output <span class="pl-smi">$WORK</span>/go
+python3 go/table1.py <span class="pl-smi">$WORK</span>/go</pre></div>
+<p><code>prepare.py</code> estimates the probability of every uncertain triple of 2017 from the retention of its stratum between
+2014 and 2017 over the ten species, scaled to the period from 2017 to 2020 (appendix on the GO data). For each
+species it writes
+<code>$WORK/go/&lt;species&gt;/</code>:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>engine/</code></td>
+<td>the engine input: <code>tbox.ttl</code>, <code>abox.ttl</code>, <code>events.jsonl</code> and <code>input.json</code>
+</td>
+</tr>
+<tr>
+<td><code>exact.tsv</code></td>
+<td>the exact marginal of every inferred annotation, computed in closed form without the engine</td>
+</tr>
+<tr>
+<td><code>errors.json</code></td>
+<td>per category of annotations, their number and the mean absolute error of each combination rule</td>
+</tr>
+<tr>
+<td><code>rates.json</code></td>
+<td>the rate of every stratum the species uses, and the level of pooling it comes from</td>
+</tr>
+</tbody>
+</table>
+<p><code>table1.py</code> prints Table 1: the number of annotations summed over the species and, for every rule, the median over
+the species of the mean absolute error in percentage points.</p>
+<p><code>check.py</code> compares the marginals that ProbMat computes for one species with <code>exact.tsv</code> and <code>events.jsonl</code>:</p>
+<div class="highlight highlight-source-shell"><pre>CP=<span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PWD</span>/../target/classes:<span class="pl-smi">$PWD</span>/../target/dependency/*<span class="pl-pds">"</span></span>
+java -cp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$CP</span><span class="pl-pds">"</span></span> org.probmat.planner.PlanGenerator <span class="pl-smi">$WORK</span>/go/pombase/engine/tbox.ttl <span class="pl-smi">$WORK</span>/go-plans
+java -Xmx40g -cp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$CP</span><span class="pl-pds">"</span></span> org.probmat.dataset.ValuesRun <span class="pl-smi">$WORK</span>/go/pombase/engine <span class="pl-smi">$WORK</span>/go-plans <span class="pl-smi">$WORK</span>/check-pombase plans B
+python3 go/check.py <span class="pl-smi">$WORK</span>/go/pombase <span class="pl-smi">$WORK</span>/check-pombase/values.jsonl</pre></div>
+<h2>3. LUBM</h2>
+<div class="highlight highlight-source-shell"><pre><span class="pl-k">for</span> <span class="pl-smi">n</span> <span class="pl-k">in</span> 1 2 5 10<span class="pl-k">;</span> <span class="pl-k">do</span>
+    python3 lubm/prepare.py --upstream <span class="pl-smi">$WORK</span>/lubm-upstream --universities <span class="pl-smi">$n</span> --output <span class="pl-smi">$WORK</span>/lubm/<span class="pl-smi">$n</span>
+<span class="pl-k">done</span></pre></div>
+<p><code>prepare.py</code> downloads <code>uba1.7.zip</code> and <code>univ-bench.owl</code> into <code>--upstream</code> and checks their sha256, runs the
+generator with seed 42, and writes the engine input to <code>$WORK/lubm/&lt;n&gt;/input/</code>. The TBox is the OWL 2 RL part of
+<code>univ-bench.owl</code>; <code>rl-approximation.json</code> lists the axioms it leaves out. Every generated triple is uncertain, with a
+probability in (0, 1] taken from the sha256 of the triple.</p>
+<h2>4. Cost</h2>
+<div class="highlight highlight-source-shell"><pre>python3 cost/run_batch.py --results <span class="pl-smi">$WORK</span>/cost --cpus 2,3,4,5 --go <span class="pl-smi">$WORK</span>/go \
+    --lubm <span class="pl-smi">$WORK</span>/lubm/1/input <span class="pl-smi">$WORK</span>/lubm/2/input <span class="pl-smi">$WORK</span>/lubm/5/input <span class="pl-smi">$WORK</span>/lubm/10/input
+python3 cost/summarize.py <span class="pl-smi">$WORK</span>/cost</pre></div>
+<p><code>run_batch.py</code> first constructs the plans of every distinct TBox three times (<code>PlanGenerator</code>), then runs every
+workload in four rows, three times each, with the order of the rows rotated:</p>
+<table>
+<thead>
+<tr>
+<th>Row</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stock</code></td>
+<td>
+<code>CombinationRun INPUT PLANS OUT B stock</code>: forward chaining in unmodified Jena</td>
+</tr>
+<tr>
+<td><code>max</code></td>
+<td>
+<code>CombinationRun INPUT PLANS OUT B max</code> with <code>-Dcombination.values=true</code>
+</td>
+</tr>
+<tr>
+<td><code>noisy-or</code></td>
+<td>
+<code>CombinationRun INPUT PLANS OUT B noisy-or</code> with <code>-Dcombination.values=true</code>
+</td>
+</tr>
+<tr>
+<td><code>probmat</code></td>
+<td>
+<code>ValuesRun INPUT PLANS OUT plans B</code>: the marginal of every materialized triple</td>
+</tr>
+</tbody>
+</table>
+<p>Every run is a fresh JVM with <code>-Xmx40g -XX:ActiveProcessorCount=2</code>, pinned with <code>taskset</code> to one CPU of <code>--cpus</code>,
+one run per CPU at a time. On LUBM all rows also get <code>-Dprobmat.recordMaxProofs=50000000 -Dprobmat.closureProofMaxWork=50000000</code>. ProbMat uses the default engine settings. Use CPUs that no other process
+uses during the batch. A second call with the same <code>--results</code> runs only the jobs that have no directory yet.</p>
+<p><code>summarize.py</code> takes the CPU time of a run as user plus system seconds of GNU <code>time</code>, and the median over the three
+repetitions. The time of ProbMat includes the median time of constructing the plans of its TBox: once for the ten
+GO graphs, which share one TBox, and once for each LUBM scale. The line <code>go (10 graphs)</code> sums the ten GO graphs.</p>
+</main>
+</body>
+</html>

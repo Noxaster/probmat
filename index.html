@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProbMat</title>
+<style>
+body { margin: 0; color: #1f2328; background: #fff; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI",
+  Helvetica, Arial, sans-serif; }
+main { box-sizing: border-box; max-width: 980px; margin: 0 auto; padding: 32px 24px 64px; }
+h1, h2 { padding-bottom: .3em; border-bottom: 1px solid #d1d9e0; }
+h1 { font-size: 2em; } h2 { font-size: 1.5em; margin-top: 1.6em; }
+a { color: #0969da; text-decoration: none; } a:hover { text-decoration: underline; }
+code, pre { font: 85% ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { padding: .2em .4em; background: #eff1f3; border-radius: 6px; }
+pre { padding: 16px; overflow: auto; line-height: 1.45; background: #f6f8fa; border-radius: 6px; }
+pre code { padding: 0; background: none; font-size: 100%; }
+table { display: block; max-width: 100%; overflow: auto; border-collapse: collapse; margin: 16px 0; }
+th, td { padding: 6px 13px; border: 1px solid #d1d9e0; vertical-align: top; }
+th { font-weight: 600; background: #f6f8fa; }
+.highlight { margin: 16px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>ProbMat</h1>
+<p>ProbMat computes the marginal probability of every asserted and inferred triple of a probabilistic knowledge graph
+during OWL 2 RL forward chaining in Apache Jena 5.5.0. Uncertain triples are independent events, and a triple holds in
+a possible world when the rules derive it from the triples of that world. ProbMat also computes the probability of a
+triple conditioned on the consistency of the graph and the joint probability of several triples.</p>
+<p>This repository is Apache Jena 5.5.0 with one added module, <a href="jena-probmat/README.html"><code>jena-probmat</code></a>. The module builds against
+the official Jena 5.5.0 artifacts; all other files are those of the Jena 5.5.0 release.</p>
+<p>The ontology is compiled once into one evaluation plan per class and property:</p>
+<table>
+<thead>
+<tr>
+<th>Plan</th>
+<th>Relations</th>
+<th>Evaluation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>aggregate (<code>safe</code> in the code)</td>
+<td>finite rewriting without shared uncertain assertions</td>
+<td>a SPARQL aggregate over the annotations, evaluated in ARQ or directly in Java</td>
+</tr>
+<tr>
+<td>guarded</td>
+<td>finite rewriting whose answers may share assertions</td>
+<td>the aggregate for the individuals that pass the data guard, lineage for the others</td>
+</tr>
+<tr>
+<td>closure</td>
+<td>transitive properties</td>
+<td>reachability probabilities over the graph of the property, reused across pairs</td>
+</tr>
+<tr>
+<td>lineage</td>
+<td>all other relations</td>
+<td>the derivations recorded during forward chaining, evaluated as a DNF</td>
+</tr>
+</tbody>
+</table>
+<p>Plans need no data. The engine then materializes the graph with Jena's forward RETE engine, records the rule firings
+that the plans require, and evaluates the plan of every relation.</p>
+<h2>Build and test</h2>
+<p>Requirements: JDK 17, Maven 3, and Python 3 with <code>rdflib</code> and <code>numpy</code> for the test fixtures. From the repository root:</p>
+<div class="highlight highlight-source-shell"><pre>mvn -pl jena-probmat package dependency:copy-dependencies -DskipTests -Drat.skip=true -DincludeScope=runtime</pre></div>
+<p>The tests use a synthetic dataset whose instances are small enough to enumerate all possible worlds
+(<a href="jena-probmat/tools/small-dataset/README.html">jena-probmat/tools/small-dataset</a>). Generate it once, then run the
+Python and Java tests:</p>
+<div class="highlight highlight-source-shell"><pre>python3 jena-probmat/tools/small-dataset/install_fixtures.py
+python3 jena-probmat/tools/test_tbox_translation.py
+python3 jena-probmat/tools/plangen/test_plangen.py
+mvn -pl jena-probmat <span class="pl-c1">test</span> -Dtest=<span class="pl-s"><span class="pl-pds">'</span>org/probmat/**/Test*<span class="pl-pds">'</span></span> -Dsurefire.failIfNoSpecifiedTests=false -Drat.skip=true</pre></div>
+<h2>Quick start</h2>
+<p>The example in <a href="jena-probmat/examples/query/README.html">jena-probmat/examples/query</a> has two classes below <code>Person</code> and one
+individual:</p>
+<div class="highlight highlight-source-turtle"><pre>:Student rdfs:subClassOf :Person .
+:Scholar rdfs:subClassOf :Person .
+
+:alice <span class="pl-k">a</span> :Student, :Scholar .
+:student-source rdf:reifies &lt;&lt;( :alice <span class="pl-k">a</span> :Student )&gt;&gt; ; pm:prob <span class="pl-c1">0.5</span> .
+:scholar-source rdf:reifies &lt;&lt;( :alice <span class="pl-k">a</span> :Scholar )&gt;&gt; ; pm:prob <span class="pl-c1">0.4</span> .</pre></div>
+<p>On Linux, from the repository root (use <code>;</code> between classpath entries on Windows):</p>
+<div class="highlight highlight-source-shell"><pre>CP=<span class="pl-s"><span class="pl-pds">'</span>jena-probmat/target/classes:jena-probmat/target/dependency/*<span class="pl-pds">'</span></span>
+java -cp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$CP</span><span class="pl-pds">"</span></span> org.probmat.planner.PlanGenerator jena-probmat/examples/query/tbox.ttl /tmp/student-plans
+java -cp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$CP</span><span class="pl-pds">"</span></span> org.probmat.dataset.ValuesRun jena-probmat/examples/query /tmp/student-plans /tmp/student-values plans A</pre></div>
+<p><code>/tmp/student-values/values.jsonl</code> holds one line per materialized triple. <code>Person(alice)</code> has probability
+1 - 0.5 × 0.6 = 0.7:</p>
+<div class="highlight highlight-source-json"><pre>{<span class="pl-ent">"fact"</span>: <span class="pl-s"><span class="pl-pds">"</span>&lt;http://ex.org/o#alice&gt; &lt;http://www.w3.org/1999/02/22-rdf-syntax-ns#type&gt; &lt;http://ex.org/o#Person&gt; .<span class="pl-pds">"</span></span>, <span class="pl-ent">"pr"</span>: <span class="pl-c1">0.7</span>}</pre></div>
+<p>The same materialization answers SPARQL queries with the probability that each answer exists:</p>
+<div class="highlight highlight-source-shell"><pre>java -cp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$CP</span><span class="pl-pds">"</span></span> org.probmat.query.QueryCli create /tmp/student-plans jena-probmat/examples/query/abox.ttl /tmp/student-snapshot
+java -cp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$CP</span><span class="pl-pds">"</span></span> org.probmat.query.QueryCli query /tmp/student-snapshot jena-probmat/examples/query/query.rq</pre></div>
+<p>The query asks for the students who are persons and reads the annotation of <code>Student(alice)</code>. Its answer binds <code>x</code>
+to <code>alice</code> and <code>p</code> to 0.5, with <code>pr = 0.5</code>. Both triples of the answer depend on the same event, which the product of
+their marginals, 0.35, ignores.</p>
+<h2>Input</h2>
+<p><strong>TBox.</strong> An OWL 2 RL ontology in any RDF syntax that Jena reads (Turtle when the extension is unknown).
+<code>PlanGenerator</code> also translates <code>owl:hasSelf</code>, <code>owl:ReflexiveProperty</code>, the top and bottom properties, and datatype
+ranges over the datatypes that Jena knows. <code>--imports catalog.json</code> maps imported ontology IRIs to files.</p>
+<p><strong>ABox.</strong> The asserted triples, and for each uncertain triple an annotation with property <code>pm:prob</code>
+(<code>http://ex.org/probmat#prob</code>) and a probability in (0, 1]. A triple without an annotation is certain. Two forms
+have the same meaning:</p>
+<ul>
+<li>
+<strong>A, reifier:</strong> <code>:r rdf:reifies &lt;&lt;( s p o )&gt;&gt; ; pm:prob 0.5 .</code> (Turtle 1.2, as in the example above).
+Jena reads <code>&lt;&lt; s p o &gt;&gt; pm:prob 0.5</code> in the same way.</li>
+<li>
+<strong>B, triple term:</strong> the triple term itself is the subject of <code>pm:prob</code>, built through the Jena API
+(<code>NodeFactory.createTripleTerm</code>), or one JSON line per uncertain triple in <code>events.jsonl</code>:
+<code>{"terms": ["&lt;s&gt;", "&lt;p&gt;", "&lt;o&gt;"], "probability": 0.5}</code>.</li>
+</ul>
+<p>Equal annotations of one triple, in either form, are one event. The command-line entry points read an input
+directory with <code>abox.ttl</code> (form A) or <code>events.jsonl</code> (form B); <code>DatasetCheck</code> also reads <code>abox.nt</code>, the plain triples.</p>
+<h2>Command-line entry points</h2>
+<p>Every entry point writes to a new output directory and reads a plan directory written by <code>PlanGenerator</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Arguments</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>org.probmat.planner.PlanGenerator</code></td>
+<td><code>&lt;tbox&gt; &lt;plans&gt; [--imports catalog.json]</code></td>
+<td>the TBox, <code>rules.jena</code>, <code>rules.json</code>, <code>plans.json</code>, and the query of every aggregate and guarded plan</td>
+</tr>
+<tr>
+<td><code>org.probmat.dataset.ValuesRun</code></td>
+<td><code>&lt;input&gt; &lt;plans&gt; &lt;output&gt; &lt;plans|lineage&gt; &lt;A|B&gt;</code></td>
+<td>
+<code>values.jsonl</code> with the marginal of every materialized triple, and <code>result.json</code>
+</td>
+</tr>
+<tr>
+<td><code>org.probmat.dataset.BenchmarkRun</code></td>
+<td><code>&lt;input&gt; &lt;plans&gt; &lt;output&gt; &lt;plans|lineage|counter&gt; &lt;max-facts&gt; &lt;all|uncertain&gt; &lt;A|B&gt;</code></td>
+<td>marginals and conditional probabilities of a selection of triples, the provenance bundle and <code>materialized.ttl</code>
+</td>
+</tr>
+<tr>
+<td><code>org.probmat.dataset.FullRun</code></td>
+<td><code>&lt;input&gt; &lt;plans&gt; &lt;A|B&gt; inventory &lt;output&gt;</code></td>
+<td>
+<code>targets.jsonl</code> with every materialized triple, and the provenance bundle</td>
+</tr>
+<tr>
+<td></td>
+<td><code>&lt;input&gt; &lt;plans&gt; &lt;A|B&gt; worker &lt;seconds&gt;</code></td>
+<td>reads lines of <code>targets.jsonl</code> from standard input and writes one answer per triple, each within the time limit</td>
+</tr>
+<tr>
+<td><code>org.probmat.controls.CombinationRun</code></td>
+<td><code>&lt;input&gt; &lt;plans&gt; &lt;output&gt; &lt;A|B&gt; &lt;stock|plain|record|max|noisy-or&gt;</code></td>
+<td>forward chaining without probabilities, or scores by a combination rule, and <code>result.json</code>
+</td>
+</tr>
+<tr>
+<td><code>org.probmat.dataset.DatasetCheck</code></td>
+<td><code>&lt;input&gt; &lt;report.json&gt; [&lt;plans&gt; &lt;max-facts&gt;]</code></td>
+<td>checks that forms A and B of an input describe the same events, and compares their results</td>
+</tr>
+<tr>
+<td><code>org.probmat.query.QueryCli</code></td>
+<td>
+<code>create &lt;plans&gt; &lt;abox.ttl&gt; &lt;snapshot&gt;</code>, <code>query &lt;snapshot&gt; &lt;query.rq&gt;</code>
+</td>
+<td>a replay snapshot, and the answers of a query with <code>pr</code> and <code>pr_given_cons</code>
+</td>
+</tr>
+</tbody>
+</table>
+<p><code>plans</code> evaluates each relation with its plan, <code>lineage</code> evaluates every relation from its recorded derivations, and
+<code>counter</code> passes every lineage to the external model counter. <code>result.json</code> gives the seconds of each phase, the
+counts of materialized triples and computed values, and the status.</p>
+<h2>Comparing with forward chaining and combination rules</h2>
+<p><code>CombinationRun</code> runs the alternatives on the same input directory and the same <code>rules.jena</code> as ProbMat:</p>
+<ul>
+<li>
+<code>stock</code>: forward chaining in unmodified Jena, a <code>GenericRuleReasoner</code> in <code>FORWARD_RETE</code> mode with every rule.</li>
+<li>
+<code>max</code> and <code>noisy-or</code>: the materialization of ProbMat with every rule firing recorded, then one score per triple,
+propagated along the derivations to a fixpoint. With <code>-Dcombination.values=true</code> the scores are written to
+<code>values.jsonl</code>, one line per triple in the order that <code>ValuesRun</code> uses.</li>
+</ul>
+<p><code>PlanGenerator</code> runs once per ontology, and its <code>rules.jena</code> serves all four configurations. Run every configuration
+in a fresh JVM with the same JVM options on the same pinned core, and take the CPU time of the process:</p>
+<div class="highlight highlight-source-shell"><pre>J=<span class="pl-s"><span class="pl-pds">"</span>java -Xmx40g -cp <span class="pl-smi">$CP</span><span class="pl-pds">"</span></span>
+<span class="pl-k">for</span> <span class="pl-smi">i</span> <span class="pl-k">in</span> 1 2 3<span class="pl-k">;</span> <span class="pl-k">do</span>
+  taskset -c 0 /usr/bin/time -v <span class="pl-smi">$J</span> org.probmat.dataset.ValuesRun <span class="pl-k">in</span> plans out/probmat-<span class="pl-smi">$i</span> plans B
+  taskset -c 0 /usr/bin/time -v <span class="pl-smi">$J</span> org.probmat.controls.CombinationRun <span class="pl-k">in</span> plans out/jena-<span class="pl-smi">$i</span> B stock
+  taskset -c 0 /usr/bin/time -v <span class="pl-smi">$J</span> -Dcombination.values=true org.probmat.controls.CombinationRun <span class="pl-k">in</span> plans out/max-<span class="pl-smi">$i</span> B max
+  taskset -c 0 /usr/bin/time -v <span class="pl-smi">$J</span> -Dcombination.values=true org.probmat.controls.CombinationRun <span class="pl-k">in</span> plans out/noisy-or-<span class="pl-smi">$i</span> B noisy-or
+<span class="pl-k">done</span></pre></div>
+<h2>Experiments</h2>
+<p><a href="jena-probmat/experiments/README.html">jena-probmat/experiments</a> rebuilds the GO and LUBM inputs of the evaluation from
+public data, runs the cost comparison and computes the errors of the combination rules.</p>
+<h2>Output</h2>
+<p><strong>Marginals.</strong> <code>values.jsonl</code> of <code>ValuesRun</code> has one line <code>{"fact": "&lt;s&gt; &lt;p&gt; &lt;o&gt; .", "pr": v}</code> per materialized
+triple, in the order of the N-Triples text. Its <code>result.json</code> has the status <code>complete</code> when every value was
+computed.</p>
+<p><strong>Provenance bundle.</strong> <code>BenchmarkRun</code> and <code>FullRun inventory</code> write <code>provenance/</code>:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>events.jsonl</code></td>
+<td>the asserted events and their probabilities</td>
+</tr>
+<tr>
+<td><code>metadata.jsonl</code></td>
+<td>the annotation statements of the input</td>
+</tr>
+<tr>
+<td><code>materialized.jsonl</code></td>
+<td>all materialized triples</td>
+</tr>
+<tr>
+<td><code>dictionary.jsonl</code></td>
+<td>integer ids of the triples in the recorded derivations</td>
+</tr>
+<tr>
+<td><code>derivations.jsonl</code></td>
+<td>the recorded rule firings: head id, rule id and body ids</td>
+</tr>
+<tr>
+<td><code>rules.jsonl</code></td>
+<td>the rules of those firings</td>
+</tr>
+<tr>
+<td><code>plans/</code></td>
+<td>the TBox, rules and plans</td>
+</tr>
+<tr>
+<td><code>snapshot.json</code></td>
+<td>format version, counts and file checksums</td>
+</tr>
+</tbody>
+</table>
+<p>A firing <code>{"head": 8, "rule": 2, "body": [3, 5]}</code> says that rule 2 derived triple 8 from triples 3 and 5; several
+firings of one head are alternative proofs. <code>ProvenanceBundle.read(path)</code> checks the bundle and rebuilds the engine,
+and <code>lineage(fact)</code> returns the DNF of a triple over the original events.</p>
+<p><strong>Turtle.</strong> <code>materialized.ttl</code> of <code>BenchmarkRun</code> gives every materialized triple with its marginal, its conditional
+probability and its proofs as lists of asserted triples (<a href="jena-probmat/examples/query/README.html">format</a>).</p>
+<h2>Queries</h2>
+<p><code>MaterializedQuery</code> and <code>QueryCli query</code> compute, for each answer of a SELECT query, the probability that the answer
+exists, and for an ASK query the probability that it is true. They conjoin the lineages of the matched triples for
+joins and disjoin them for alternative matches, so an event shared by several triples counts once. Queries use basic
+graph patterns, joins, <code>UNION</code>, projection, <code>DISTINCT</code>, <code>ASK</code>, and filters on term equality, comparisons, Boolean
+operators, <code>BOUND</code> and node types. The default graph holds the materialized triples; the graph
+<code>&lt;urn:probmat:metadata&gt;</code> holds the annotation statements of the input.</p>
+<h2>Configuration</h2>
+<p>System properties, set with <code>-D</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>probmat.execution</code></td>
+<td><code>plans</code></td>
+<td>
+<code>lineage</code> evaluates every relation from its recorded derivations</td>
+</tr>
+<tr>
+<td><code>probmat.closureModule</code></td>
+<td>on</td>
+<td>
+<code>off</code> evaluates transitive properties from their recorded derivations</td>
+</tr>
+<tr>
+<td><code>probmat.planEval</code></td>
+<td><code>direct</code></td>
+<td>
+<code>sparql</code> runs the SPARQL query of each aggregate plan in ARQ instead of evaluating it in Java</td>
+</tr>
+<tr>
+<td><code>probmat.guardEval</code></td>
+<td><code>index</code></td>
+<td>evaluator of the data guards: <code>index</code>, <code>auto</code> (no indexes) or <code>sparql</code>
+</td>
+</tr>
+<tr>
+<td><code>probmat.guardedLineage</code></td>
+<td><code>rewriting</code></td>
+<td>
+<code>recorded</code> takes the lineage of flagged answers from the recorded derivations</td>
+</tr>
+<tr>
+<td><code>probmat.lineageMaxWork</code></td>
+<td>1,000,000</td>
+<td>candidate terms per lineage expansion</td>
+</tr>
+<tr>
+<td><code>probmat.lineageMaxBytes</code></td>
+<td>64 MiB</td>
+<td>memory per lineage expansion, at most one eighth of the heap</td>
+</tr>
+<tr>
+<td><code>probmat.recordMaxProofs</code></td>
+<td>2,000,000</td>
+<td>recorded proofs per materialization</td>
+</tr>
+<tr>
+<td><code>probmat.readOnceMaxVariables</code></td>
+<td>2,048</td>
+<td>variables of the read-once test</td>
+</tr>
+<tr>
+<td><code>probmat.epsilon</code></td>
+<td>0.01</td>
+<td>absolute error of an estimate</td>
+</tr>
+<tr>
+<td>
+<code>probmat.dnfBoundBudget</code>, <code>probmat.dnfBoundBudgetMax</code>
+</td>
+<td>100,000, 1,600,000</td>
+<td>Shannon expansion steps for the bounds of a DNF</td>
+</tr>
+<tr>
+<td>
+<code>probmat.factoringNodes</code>, <code>probmat.factoringSeconds</code>, <code>probmat.factoringTotalSeconds</code>
+</td>
+<td>20,000, 10, 600</td>
+<td>factoring of the reliability networks of closure plans</td>
+</tr>
+<tr>
+<td><code>probmat.counter</code></td>
+<td><code>none</code></td>
+<td>path of the model counter, also <code>PROBMAT_COUNTER</code>; <code>none</code> keeps every evaluation in Java</td>
+</tr>
+<tr>
+<td>
+<code>probmat.counterSeconds</code>, <code>probmat.counterTotalSeconds</code>
+</td>
+<td>10, 600</td>
+<td>seconds per counter call and per JVM</td>
+</tr>
+<tr>
+<td>
+<code>probmat.counterProcesses</code>, <code>probmat.counterMemoryMb</code>
+</td>
+<td>2, 8,000</td>
+<td>parallel counter processes and their memory</td>
+</tr>
+</tbody>
+</table>
+<p><code>direct</code> and <code>rewriting</code> read the lifted plan files that <code>PlanGenerator</code> writes; for a plan bundle without them the
+defaults are <code>sparql</code> and <code>recorded</code>. A triple whose evaluation reaches the limits gets an estimate: an absolute
+ε-approximation or sound bounds.</p>
+<h2>External model counter</h2>
+<p>d4 performs weighted projected model counting of lineages. On Linux x86_64, with <code>g++</code>, <code>cmake</code>, <code>make</code>,
+<code>ninja-build</code>, <code>git</code>, <code>patch</code>, <code>curl</code>, <code>libgmp-dev</code>, <code>zlib1g-dev</code> and <code>libboost-program-options-dev</code> installed, run:</p>
+<div class="highlight highlight-source-shell"><pre>sh jena-probmat/tools/counters/build.sh /path/to/new/counters</pre></div>
+<p>The script builds d4v2 at revision <code>15eff31962466804a48374826b9e5a746fc2766e</code> with a patch for its weight scan,
+checks the hashes of both downloads, and writes <code>bin/d4</code>. Set <code>-Dprobmat.counter=/path/to/new/counters/bin/d4</code>. The
+counter tests run with:</p>
+<div class="highlight highlight-source-shell"><pre>mvn -q -pl jena-probmat -Drat.skip=true <span class="pl-s"><span class="pl-pds">'</span>-Dtest=org/probmat/prob/Test*,org/probmat/closure/TestCoreBackend<span class="pl-pds">'</span></span> \
+  <span class="pl-s"><span class="pl-pds">'</span>-DargLine=-Dprobmat.counter=/path/to/bin/d4 -Dprobmat.counterSeconds=120<span class="pl-pds">'</span></span> <span class="pl-c1">test</span></pre></div>
+<h2>Code layout</h2>
+<pre><code>jena-probmat/
+  src/main/java/org/probmat/
+    planner/   TBox translation, rewriting and plan generation (PlanGenerator)
+    plan/      plan bundles, aggregate and guarded plans, data guards
+    engine/    ProbMatEngine: materialization, evaluation of every relation by its plan, conditioning
+    rete/      RecordingInfGraph and IndexedReteEngine: forward RETE that reports every rule firing
+    lineage/   recorded derivations and their DNFs
+    closure/   closure plans: transitive materialization, reachability, bounds
+    prob/      exact evaluation, read-once formulas, estimates, the external counter
+    query/     queries over the materialization and replay snapshots
+    io/        annotated input, plan and provenance bundles, Turtle output
+    dataset/   command-line entry points for runs over a dataset
+    controls/  CombinationRun and the combination rules
+  src/test/java/org/probmat/   tests of every package
+  examples/    the input of the quick start
+  experiments/ data preparation and runs of the evaluation
+  tools/
+    small-dataset/  generator of the synthetic test dataset with exact reference answers
+    plangen/        Python reference planner, a test oracle
+    counters/       build script of the d4 model counter
+</code></pre>
+<h2>License</h2>
+<p>Apache License 2.0, as Apache Jena. The build script of the model counter downloads PaToH, which its authors
+license for non-commercial research use.</p>
+<h2>Apache Jena</h2>
+<p>Welcome to Apache Jena, a Java framework for writing Semantic Web applications.</p>
+<p>See <a href="https://jena.apache.org/" rel="nofollow">https://jena.apache.org/</a> for the project website, including documentation.</p>
+<p>The codebase for the active modules is in git:</p>
+<p><a href="https://github.com/apache/jena">https://github.com/apache/jena</a></p>
+</main>
+</body>
+</html>

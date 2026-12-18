@@ -1,0 +1,5 @@
+@prefix : <http://ex.org/o#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+:Student rdfs:subClassOf :Person .
+:Scholar rdfs:subClassOf :Person .

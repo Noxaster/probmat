@@ -1,0 +1,5 @@
+/src/test/resources/probmat-small/
+/src/test/resources/probmat-small-plans/
+/src/test/resources/probmat-plan-regressions/
+/tools/small-dataset/data/
+__pycache__/
