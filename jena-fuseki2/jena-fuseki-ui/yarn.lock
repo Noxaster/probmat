@@ -944,10 +944,10 @@
     tunnel-agent "^0.6.0"
     uuid "^8.3.2"
 
-"@cypress/vue@^6.0.0":
-  version "6.0.2"
-  resolved "https://registry.yarnpkg.com/@cypress/vue/-/vue-6.0.2.tgz#b015c24c6ae79686928e8dc3bbcc3b4bc23fef18"
-  integrity sha512-To+Ik4CnhTPMmDh7VGpl5k0Z1LuE0xrI0j6LF7QyjROY2bkQwUE50WTmVPCz/Dvez9WrVpkJjRmflR5KlVmGiQ==
+"@cypress/vue@^7.0.2":
+  version "7.0.2"
+  resolved "https://registry.yarnpkg.com/@cypress/vue/-/vue-7.0.2.tgz#072d4e0f64468370cd8b54f9e01d02410bd138b4"
+  integrity sha512-0zMF+R0Gd+ikqnPBFh5ifg+i6l34S0tiQDyXz0AysdabNpdpioW4WxBzJ4Mf9+TELsquY5kl01EqRLCyMkFOMQ==
 
 "@cypress/webpack-preprocessor@^6.0.0":
   version "6.0.4"
