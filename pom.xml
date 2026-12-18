@@ -108,7 +108,7 @@
     <ver.junit5-platform>1.10.2</ver.junit5-platform>
  
     <ver.mockito>5.18.0</ver.mockito>
-    <ver.awaitility>4.3.0</ver.awaitility>
+    <ver.awaitility>4.4.0</ver.awaitility>
 
     <!-- For testing, not shipped -->
     <ver.graalvm>24.2.1</ver.graalvm>
