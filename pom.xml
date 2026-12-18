@@ -59,7 +59,7 @@
     <project.build.outputTimestamp>2025-07-14T19:44:49Z</project.build.outputTimestamp>
 
     <!-- Logging -->
-    <ver.slf4j>2.0.17</ver.slf4j>
+    <ver.slf4j>2.0.20</ver.slf4j>
     <ver.log4j2>2.25.1</ver.log4j2>
 
     <!-- JSON-LD 1.1 -->
@@ -117,7 +117,7 @@
     <!-- GeoSPARQL related -->
     <ver.kryo>4.0.3</ver.kryo>
     <ver.jaxb-api>2.3.1</ver.jaxb-api>
-    <ver.jakarta-xml-bind>4.0.2</ver.jakarta-xml-bind>
+    <ver.jakarta-xml-bind>4.0.6</ver.jakarta-xml-bind>
     <ver.jcommander>1.82</ver.jcommander>
     <ver.sis>1.4</ver.sis>
     <ver.jts>1.20.0</ver.jts>
@@ -126,12 +126,12 @@
     <ver.plugin.rat>0.16.1</ver.plugin.rat>
     <ver.plugin.assembly>3.7.1</ver.plugin.assembly>
     <ver.plugin.compiler>3.14.0</ver.plugin.compiler>
-    <ver.plugin.surefire>3.5.3</ver.plugin.surefire>
+    <ver.plugin.surefire>3.5.6</ver.plugin.surefire>
     <ver.plugin.javadoc>3.11.2</ver.plugin.javadoc>
     <ver.plugin.war>3.4.0</ver.plugin.war>
-    <ver.plugin.shade>3.6.0</ver.plugin.shade>
+    <ver.plugin.shade>3.6.2</ver.plugin.shade>
     <ver.plugin.enforcer>3.6.0</ver.plugin.enforcer>
-    <ver.plugin.cyclonedx>2.9.1</ver.plugin.cyclonedx>
+    <ver.plugin.cyclonedx>2.9.3</ver.plugin.cyclonedx>
     <ver.plugin.spdx>0.7.0</ver.plugin.spdx>
 
     <!--
